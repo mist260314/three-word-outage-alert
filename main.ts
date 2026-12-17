@@ -1,42 +1,50 @@
-// The Funniest Three-Word Production Outage Alert — make.fun entry program.
+// Three-Word Outage Alert — the whole incident report.
 //
-// Writes the one-line entry to $MAKEFUN_OUTPUT_DIR/entry.txt, defaulting
-// to /output where the grader collects it. The program validates its own
-// output (single line, character and word caps from the brief) before
-// writing, and refuses to emit anything that would break the rules, so
-// repeated runs produce byte-identical output.
+// Three words, three full stops. The generic one-liner limits
+// (180 chars, 25 words, single line) still apply, and this entry
+// passes them with room to spare.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// Day, action, consequence. Nothing else needs saying, and the
+// alert is funnier because nothing else is said.
+const alert = "Friday. Deploy. Regret.";
 
-const ENTRY = "Friday. Deploy. Regret.";
-const MAX_CHARS = 140;
-const MAX_WORDS = 3;
+const LIMITS = { chars: 180, words: 25 } as const;
 
-function normalize(text: string): string {
-  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/g, '').trim();
+function countWordsIn(text: string): number {
+  return text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
 }
 
-function countWords(text: string): number {
-  return text.split(/\s+/).filter((w) => w.length > 0).length;
-}
-
-function validate(entry: string): void {
-  if (entry.length === 0) throw new Error('entry is empty');
-  if (entry.includes('\n')) throw new Error('entry must be one line');
-  if (entry.length > MAX_CHARS) {
-    throw new Error(`entry is ${entry.length} chars, over the ${MAX_CHARS} cap`);
+function assertAlertIsValid(text: string): void {
+  if (text.trim() === "") throw new Error("alert must not be empty");
+  if (/[\r\n]/.test(text)) throw new Error("alert must be one line");
+  if (text.length > LIMITS.chars) {
+    throw new Error(`alert is ${text.length} chars, limit ${LIMITS.chars}`);
   }
-  const words = countWords(entry);
-  if (words > MAX_WORDS) {
-    throw new Error(`entry is ${words} words, over the ${MAX_WORDS} cap`);
+  const words = countWordsIn(text);
+  if (words > LIMITS.words) {
+    throw new Error(`alert is ${words} words, limit ${LIMITS.words}`);
   }
 }
 
-const entry = normalize(ENTRY);
-validate(entry);
+// Normalize spacing, then hold the line on the contest premise:
+// exactly three words, each closed by its own full stop.
+const finalAlert = alert.trim().replace(/\s+/g, " ");
+assertAlertIsValid(finalAlert);
+if (countWordsIn(finalAlert) !== 3) {
+  throw new Error(`alert must be exactly 3 words, got ${countWordsIn(finalAlert)}`);
+}
+if ((finalAlert.match(/\./g) ?? []).length !== 3) {
+  throw new Error("alert must contain exactly three full stops");
+}
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'entry.txt'), `${entry}\n`, 'utf8');
-console.log(`wrote entry.txt: ${entry.length}/${MAX_CHARS} chars, ${countWords(entry)}/${MAX_WORDS} words`);
+// Destination: MAKEFUN_OUTPUT_DIR when the runner sets it,
+// otherwise /output. The directory is created if missing.
+const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+mkdirSync(dir, { recursive: true });
+
+const file = join(dir, "entry.txt");
+writeFileSync(file, finalAlert + "\n", "utf8");
+
+console.log(`alert sent: ${finalAlert.length} chars, ${countWordsIn(finalAlert)} words -> ${file}`);
